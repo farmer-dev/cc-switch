@@ -13,6 +13,8 @@ CONFIG_FILE="$HOME/.cc-switch_config"
 ACCOUNTS_FILE="$HOME/.cc-switch_accounts"
 LEGACY_ACCOUNTS_FILE="$HOME/.ccm_accounts"
 KEYCHAIN_SERVICE="${CC_SWITCH_KEYCHAIN_SERVICE:-Claude Code-credentials}"
+CLAUDE_CREDENTIALS_FILE="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/.credentials.json"
+LEGACY_LINUX_KEYCHAIN="$HOME/.cc-switch_linux_keychain"
 OS_TYPE=$(uname)
 VERSION="1.0.0"
 GITHUB_REPO="venkycs/cc-switch"
@@ -25,6 +27,10 @@ sed_i() {
     else
         sed -i "$@"
     fi
+}
+
+base64_encode_single_line() {
+    base64 | tr -d '\n'
 }
 
 base64_decode() {
@@ -107,11 +113,14 @@ read_keychain_credentials() {
         done
         return 1
     else
-        # Linux / Fallback: Read from a secure local file acting as a keychain
-        # This is a basic implementation for Linux compatibility
-        local linux_keychain="$HOME/.cc-switch_linux_keychain"
-        if [[ -f "$linux_keychain" ]]; then
-             cat "$linux_keychain"
+        # Linux: Claude Code stores its credentials here, so read the real file
+        # instead of a cc-switch-private copy that Claude Code never writes.
+        if [[ -f "$CLAUDE_CREDENTIALS_FILE" ]]; then
+             cat "$CLAUDE_CREDENTIALS_FILE"
+             return 0
+        fi
+        if [[ -f "$LEGACY_LINUX_KEYCHAIN" ]]; then
+             cat "$LEGACY_LINUX_KEYCHAIN"
              return 0
         fi
         return 1
@@ -133,11 +142,10 @@ write_keychain_credentials() {
         fi
         return $result
     else
-        # Linux / Fallback
-        local linux_keychain="$HOME/.cc-switch_linux_keychain"
-        echo "$credentials" > "$linux_keychain"
-        chmod 600 "$linux_keychain"
-        echo -e "${BLUE}🔑 Credentials updated in local file (${linux_keychain})${NC}" >&2
+        mkdir -p "$(dirname "$CLAUDE_CREDENTIALS_FILE")"
+        printf '%s' "$credentials" > "$CLAUDE_CREDENTIALS_FILE"
+        chmod 600 "$CLAUDE_CREDENTIALS_FILE"
+        echo -e "${BLUE}🔑 Credentials updated in ${CLAUDE_CREDENTIALS_FILE}${NC}" >&2
         return 0
     fi
 }
@@ -160,13 +168,14 @@ save_account() {
     fi
 
     local temp_file=$(mktemp)
-    local encoded_creds=$(echo "$credentials" | base64)
+    local encoded_creds=$(printf '%s' "$credentials" | base64_encode_single_line)
     
     # Python is reliable for JSON handling usually available on macOS
     # Or just use the simple sed approach as before
     # Let's stick to the sed approach for zero-dependency (except sed)
     if grep -q "\"$account_name\":" "$ACCOUNTS_FILE"; then
-         sed_i "s/\"$account_name\": *\"[^\"]*\"/\"$account_name\": \"$encoded_creds\"/" "$ACCOUNTS_FILE"
+         # '|' delimiter: base64 payload contains '/', which would end an s/// expression
+         sed_i "s|\"$account_name\": *\"[^\"]*\"|\"$account_name\": \"$encoded_creds\"|" "$ACCOUNTS_FILE"
     else
          sed '$d' "$ACCOUNTS_FILE" > "$temp_file"
          if grep -q '"' "$temp_file"; then echo "," >> "$temp_file"; fi
