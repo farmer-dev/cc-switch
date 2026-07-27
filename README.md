@@ -4,6 +4,8 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
+> **Fork notice** — this is a fork of [venkycs/cc-switch](https://github.com/venkycs/cc-switch) (MIT), adding Linux support. See [Linux support](#-linux-support).
+
 ## ✨ Features
 
 If you use [Claude Code](https://docs.anthropic.com/en/docs/agents-and-tools/claude-code/overview), you might need to:
@@ -18,7 +20,7 @@ If you use [Claude Code](https://docs.anthropic.com/en/docs/agents-and-tools/cla
 ```bash
 ```bash
 # One-line install
-curl -fsSL https://raw.githubusercontent.com/venkycs/cc-switch/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/farmer-dev/cc-switch/main/install.sh | bash
 
 # Reload Shell
 source ~/.zshrc  # or ~/.bashrc
@@ -78,6 +80,30 @@ ccs update
 # Check status
 ccs status
 ```
+
+## 🐧 Linux Support
+
+Upstream stores and reads profiles through the macOS Keychain, and on Linux fell back to
+`~/.cc-switch_linux_keychain` — a file Claude Code never reads or writes. This fork points
+the Linux path at Claude Code's real credential store instead:
+
+```
+${CLAUDE_CONFIG_DIR:-$HOME/.claude}/.credentials.json
+```
+
+What this changes on Linux:
+
+- `ccs login <name>` now finds credentials after login, instead of failing with
+  `❌ No credentials found in Keychain. Login first.`
+- `ccs use <name>` writes to the file Claude Code actually reads, so switching takes effect
+  (after a Claude Code restart).
+- Profile blobs are base64-encoded on a single line. GNU `base64` wraps at 76 columns, which
+  previously corrupted `~/.cc-switch_accounts`.
+- The `sed` expression that overwrites an existing profile uses `|` as its delimiter, since
+  base64 payloads contain `/`.
+
+An existing `~/.cc-switch_linux_keychain` is still read as a fallback, so upgrading does not
+lose profiles saved by an older version. macOS behaviour is unchanged.
 
 ## 📚 Documentation
 For detailed architecture and how it works under the hood, check out [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

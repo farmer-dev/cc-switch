@@ -17,7 +17,7 @@ CLAUDE_CREDENTIALS_FILE="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/.credentials.json"
 LEGACY_LINUX_KEYCHAIN="$HOME/.cc-switch_linux_keychain"
 OS_TYPE=$(uname)
 VERSION="1.0.0"
-GITHUB_REPO="venkycs/cc-switch"
+GITHUB_REPO="farmer-dev/cc-switch"
 GITHUB_RAW="https://raw.githubusercontent.com/${GITHUB_REPO}/main"
 
 # Cross-platform helpers

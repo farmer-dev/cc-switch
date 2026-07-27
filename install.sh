@@ -5,7 +5,7 @@ set -euo pipefail
 # - Writes a cc-switch() function into your shell rc
 
 # GitHub repository info
-GITHUB_REPO="venkycs/cc-switch"
+GITHUB_REPO="farmer-dev/cc-switch"
 GITHUB_BRANCH="main"
 GITHUB_RAW="https://raw.githubusercontent.com/${GITHUB_REPO}/${GITHUB_BRANCH}"
 
